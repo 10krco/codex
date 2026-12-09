@@ -327,6 +327,19 @@ async fn shell_snapshot_v2_filters_profile_exports_and_stays_in_memory(
         runtime_path_entry.display(),
         profile_path_entry.display(),
     );
+    let sandbox = use_sandbox.then(|| {
+        // Both executions must share a sandbox to reuse a snapshot. Allow the
+        // fixture's capture counters in its temporary working directory.
+        let mut policy = FileSystemSandboxPolicy::read_only();
+        policy.entries.push(FileSystemSandboxEntry::new(
+            cwd.clone().into(),
+            FileSystemAccessMode::Write,
+        ));
+        FileSystemSandboxContext::from_permission_profile(
+            PermissionProfile::from_runtime_permissions(&policy, NetworkSandboxPolicy::Restricted),
+            cwd.clone(),
+        )
+    });
 
     for attempt in 0..2 {
         let started = context
@@ -348,12 +361,7 @@ async fn shell_snapshot_v2_filters_profile_exports_and_stays_in_memory(
                 tty,
                 pipe_stdin: false,
                 arg0: (shell_name == "bash-sh").then(|| "sh".to_string()),
-                sandbox: (use_sandbox && attempt == 0).then(|| {
-                    FileSystemSandboxContext::from_permission_profile(
-                        PermissionProfile::read_only(),
-                        cwd.clone(),
-                    )
-                }),
+                sandbox: sandbox.clone(),
                 enforce_managed_network: false,
                 managed_network: None,
                 network_proxy: None,
