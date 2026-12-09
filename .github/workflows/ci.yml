@@ -17,7 +17,7 @@ concurrency:
 jobs:
   lint:
     name: Formatting and workflow lint
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,7 +30,7 @@ jobs:
 
   voice:
     name: Prepare native Voice inputs
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +43,7 @@ jobs:
 
   v8:
     name: Prepare native V8 inputs
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +54,7 @@ jobs:
   rust:
     name: Rust build, Clippy, and tests
     needs: [voice, v8]
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 180
     env:
       CC: clang
@@ -83,7 +83,7 @@ jobs:
     name: ${{ github.event_name == 'pull_request' && 'Verification (PR)' || 'Verification (main)' }}
     if: ${{ always() }}
     needs: [lint, voice, v8, rust]
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 5
     steps:
       - name: Require successful verification jobs

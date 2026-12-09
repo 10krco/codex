@@ -16,7 +16,7 @@ jobs:
   scope:
     name: Select changed workspace packages
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 30
     permissions:
       actions: read
@@ -39,7 +39,7 @@ jobs:
     name: Prepare native Voice inputs
     needs: scope
     if: needs.scope.outputs.packages != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +54,7 @@ jobs:
     name: Prepare native V8 inputs
     needs: scope
     if: needs.scope.outputs.packages != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,7 +65,7 @@ jobs:
   mutants:
     name: Test mutations in changed packages
     needs: [scope, voice, v8]
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 240
     env:
       CC: clang
@@ -117,7 +117,7 @@ jobs:
     name: Require successful mutation testing
     if: ${{ always() && github.ref == 'refs/heads/main' }}
     needs: [scope, voice, v8, mutants]
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 5
     steps:
       - name: Check selection and mutation results
