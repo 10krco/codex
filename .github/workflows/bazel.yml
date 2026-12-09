@@ -48,7 +48,7 @@ jobs:
           # - os: ubuntu-24.04-arm
           #   target: aarch64-unknown-linux-gnu
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.os)) || (matrix.os) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.os) }}
 
     # Configure a human readable name for each job
     name: Bazel test on ${{ matrix.os }} for ${{ matrix.target }}
@@ -252,7 +252,7 @@ jobs:
     # in the sharded Windows jobs above.
     if: always()
     needs: test-windows-shard
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     name: Bazel test on windows-latest for x86_64-pc-windows-gnullvm
 
     steps:
@@ -375,7 +375,7 @@ jobs:
             runs_on:
               group: ${{ github.event.repository.name }}-runners
               labels: ${{ github.event.repository.name }}-windows-x64
-    runs-on: ${{ matrix.runs_on || matrix.os }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runs_on || matrix.os)) || (matrix.runs_on || matrix.os) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runs_on || matrix.os) }}
     name: Bazel clippy on ${{ matrix.os }} for ${{ matrix.target }}
     environment:
       name: bazel
@@ -479,7 +479,7 @@ jobs:
             runs_on:
               group: ${{ github.event.repository.name }}-runners
               labels: ${{ github.event.repository.name }}-windows-x64
-    runs-on: ${{ matrix.runs_on || matrix.os }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runs_on || matrix.os)) || (matrix.runs_on || matrix.os) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runs_on || matrix.os) }}
     name: Verify release build on ${{ matrix.os }} for ${{ matrix.target }}
     environment:
       name: bazel

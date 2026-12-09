@@ -6,7 +6,7 @@ on:
 jobs:
   check:
     name: Blob size policy
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     permissions:
       contents: read
     steps:

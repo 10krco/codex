@@ -31,7 +31,7 @@ jobs:
       - rust-ci-full
       - v8-canary
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     steps:
       # Postmerge runs use the pushed main commit, so this helper always comes
       # from the same revision that defined the parent workflow.
