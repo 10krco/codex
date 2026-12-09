@@ -11,7 +11,7 @@ jobs:
     name: Generate label suggestions
     # Prevent runs on forks (requires OpenAI API key, wastes Actions minutes)
     if: github.repository == 'openai/codex' && (github.event.action == 'opened' || (github.event.action == 'labeled' && github.event.label.name == 'codex-label'))
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     environment: issue-triage
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
     name: Apply labels from Codex output
     needs: gather-labels
     if: ${{ !cancelled() && needs.gather-labels.result != 'skipped' }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       contents: read
       issues: write

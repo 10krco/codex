@@ -323,7 +323,7 @@ jobs:
     needs:
       - build-windows-binaries
     name: Build Windows symbols - ${{ matrix.target }} - ${{ matrix.build-system }}
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     timeout-minutes: 15
     permissions:
       contents: read

@@ -16,7 +16,7 @@ jobs:
   # --- CI that doesn't need specific targets ---------------------------------
   general:
     name: Format / etc
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     defaults:
       run:
         working-directory: codex-rs
@@ -35,7 +35,7 @@ jobs:
 
   cargo_shear:
     name: cargo shear
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     defaults:
       run:
         working-directory: codex-rs
@@ -53,7 +53,7 @@ jobs:
 
   argument_comment_lint_package:
     name: Argument comment lint package
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     env:
       CARGO_DYLINT_VERSION: 6.3.0
       DYLINT_LINK_VERSION: 6.3.0
@@ -98,7 +98,7 @@ jobs:
       contents: read
       id-token: write
     name: Argument comment lint - ${{ matrix.name }}
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runs_on || matrix.runner)) || (matrix.runs_on || matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runs_on || matrix.runner) }}
     timeout-minutes: 120
     environment:
       name: bazel
@@ -128,7 +128,7 @@ jobs:
   # --- CI to validate on different os/targets --------------------------------
   cargo_voice_inputs:
     name: Cargo voice inputs - ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runner)) || (matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runner) }}
     environment:
       name: bazel
       deployment: false
@@ -164,7 +164,7 @@ jobs:
     needs: cargo_voice_inputs
     if: &lint_build_if ${{ !cancelled() }}
     name: &lint_build_name Lint/Build — ${{ matrix.runner }} - ${{ matrix.target }}${{ matrix.profile == 'release' && ' (release)' || '' }}
-    runs-on: &lint_build_runner ${{ matrix.runs_on || matrix.runner }}
+    runs-on: &lint_build_runner ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runs_on || matrix.runner)) || (matrix.runs_on || matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runs_on || matrix.runner) }}
     timeout-minutes: &lint_build_timeout 30
     defaults: &lint_build_defaults
       run:
@@ -585,7 +585,7 @@ jobs:
         tests_windows_arm64,
       ]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     steps:
       - name: Summarize
         shell: bash

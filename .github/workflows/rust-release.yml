@@ -33,7 +33,7 @@ jobs:
             vars.CODEX_BAZEL_RELEASES == 'true' &&
             secrets.CODEX_BAZEL_GCS_BUCKET != '' && secrets.CODEX_BAZEL_GCS_WORKLOAD_IDENTITY_PROVIDER != '' &&
             '["cargo","bazel"]' || '["cargo"]' }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -67,7 +67,7 @@ jobs:
   build:
     needs: tag-check
     name: Build - ${{ matrix.runner }} - ${{ matrix.target }} - ${{ matrix.bundle }} - ${{ matrix.build-system }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runner)) || (matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runner) }}
     environment:
       name: bazel
       deployment: false
@@ -580,7 +580,7 @@ jobs:
   build-macos-voice:
     needs: tag-check
     name: Build voice runtime - ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runner)) || (matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runner) }}
     environment:
       name: bazel
       deployment: false
@@ -645,7 +645,7 @@ jobs:
     needs: [tag-check, build, build-macos-voice]
     if: ${{ always() && needs.build.result == 'success' && needs.build-macos-voice.result == 'success' }}
     name: Sign macOS binaries - ${{ matrix.target }} - ${{ matrix.bundle }} - ${{ matrix.build-system }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     timeout-minutes: 45
     environment:
       name: codesigning
@@ -1181,7 +1181,7 @@ jobs:
   sign-macos-dmg:
     needs: [tag-check, package-macos]
     name: Sign macOS DMG - ${{ matrix.target }} - ${{ matrix.build-system }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     timeout-minutes: 45
     environment:
       name: codesigning
@@ -1585,7 +1585,7 @@ jobs:
       - build
       - finalize-macos
       - build-windows
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       contents: read
 
@@ -1706,7 +1706,7 @@ jobs:
             needs.provisioned-macos-candidate.result == 'skipped'))
       }}
     name: release
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       contents: write
     outputs:
@@ -1882,7 +1882,7 @@ jobs:
     name: publish-dotslash
     needs: release
     if: ${{ !cancelled() && needs.release.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       contents: write
 
@@ -1923,7 +1923,7 @@ jobs:
       }}
     name: publish-npm
     needs: release
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       id-token: write # Required for OIDC
       contents: read
@@ -2113,7 +2113,7 @@ jobs:
         needs.release.result == 'success' &&
         !contains(needs.release.outputs.version, '-')
       }}
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     continue-on-error: true
     permissions: {}
     environment:
@@ -2145,7 +2145,7 @@ jobs:
       }}
     # komac opens the winget-pkgs PR using the published Windows archives;
     # it runs on Linux and does not execute the Windows binaries.
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     permissions:
       contents: read
     environment:
@@ -2211,7 +2211,7 @@ jobs:
       - release
       - publish-r2
       - publish-npm
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

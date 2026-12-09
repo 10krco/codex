@@ -22,7 +22,7 @@ jobs:
     name: Bazel result
     needs: bazel
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     steps:
       - name: Require the Bazel workflow to succeed
         env:
@@ -77,7 +77,7 @@ jobs:
       - repo-checks
       - rust-ci
       - sdk
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     steps:
       # Keep the helper on the same combined revision as the child workflows so
       # the merge gate evaluates the exact candidate they validated.

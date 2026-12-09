@@ -11,7 +11,7 @@ jobs:
   # --- Detect changed paths so the fast PR workflow only runs relevant jobs ---
   changed:
     name: Detect changed areas
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     outputs:
       argument_comment_lint: ${{ steps.detect.outputs.argument_comment_lint }}
       argument_comment_lint_package: ${{ steps.detect.outputs.argument_comment_lint_package }}
@@ -63,7 +63,7 @@ jobs:
   # --- Fast Cargo-native PR checks -------------------------------------------
   general:
     name: Format / etc
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     needs: changed
     if: ${{ needs.changed.outputs.codex == 'true' || needs.changed.outputs.workflows == 'true' }}
     defaults:
@@ -88,7 +88,7 @@ jobs:
 
   cargo_shear:
     name: cargo shear
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     needs: changed
     if: ${{ needs.changed.outputs.codex == 'true' || needs.changed.outputs.workflows == 'true' }}
     defaults:
@@ -112,7 +112,7 @@ jobs:
 
   argument_comment_lint_package:
     name: Argument comment lint package
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     needs: changed
     if: ${{ needs.changed.outputs.argument_comment_lint_package == 'true' }}
     env:
@@ -172,7 +172,7 @@ jobs:
     name: Argument comment lint - ${{ matrix.name }}
     # Keep this Bazel job advisory until the public build and cache rollout is verified.
     continue-on-error: true
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runs_on || matrix.runner)) || (matrix.runs_on || matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runs_on || matrix.runner) }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
     needs: changed
     environment:
@@ -235,7 +235,7 @@ jobs:
         argument_comment_lint_prebuilt,
       ]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: build1-public-linux-x64
     steps:
       - name: Summarize
         shell: bash

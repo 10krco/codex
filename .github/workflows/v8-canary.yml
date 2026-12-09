@@ -19,7 +19,7 @@ env:
 
 jobs:
   metadata:
-    runs-on: ubuntu-latest
+    runs-on: build1-public-linux-x64
     outputs:
       # Older revisions can contain a detector that does not emit this output.
       # Missing must mean "run" so they cannot silently skip the expensive V8
@@ -78,7 +78,7 @@ jobs:
     needs: metadata
     # Metadata always runs; only relevant changes pay for the large matrix.
     if: ${{ needs.metadata.outputs.canary_required == 'true' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runner)) || (matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runner) }}
     permissions:
       contents: read
       id-token: write
@@ -297,7 +297,7 @@ jobs:
     name: Build ptrcomp-sandbox ${{ matrix.target }} from source
     needs: metadata
     if: ${{ needs.metadata.outputs.windows_source_required == 'true' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (contains(fromJSON('["ubuntu-latest","ubuntu-24.04","ubuntu-slim","ubuntu-latest-4-cores","ubuntu-latest-8-cores","ubuntu-latest-16-cores","ubuntu-latest-32-cores","ubuntu-latest-64-cores"]'), (matrix.runner)) || (matrix.runner) == 'codex-linux-x64') && 'build1-public-linux-x64' || (matrix.runner) }}
     permissions:
       contents: read
     strategy:
