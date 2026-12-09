@@ -1923,7 +1923,7 @@ jobs:
       }}
     name: publish-npm
     needs: release
-    runs-on: build1-public-linux-x64
+    runs-on: ubuntu-latest
     permissions:
       id-token: write # Required for OIDC
       contents: read
