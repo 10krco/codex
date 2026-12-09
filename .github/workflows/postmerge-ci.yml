@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
     name: v8-canary
     uses: ./.github/workflows/v8-canary.yml
     secrets: inherit
