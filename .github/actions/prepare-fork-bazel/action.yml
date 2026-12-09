@@ -1,0 +1,21 @@
+name: Prepare fork Bazel downloads
+description: Supply a verified mirror of the pinned musl source archive.
+runs:
+  using: composite
+  steps:
+    - name: Cache the pinned musl source for this job
+      shell: bash
+      run: |
+        set -euo pipefail
+        distdir="$RUNNER_TEMP/fork-bazel-dist"
+        archive="$distdir/musl-1.2.6.tar.gz"
+        mkdir -p "$distdir"
+        if ! curl --fail --silent --show-error --location --retry 2 --max-time 30 \
+          https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.6.orig.tar.gz \
+          --output "$archive"; then
+          rm -f "$archive"
+          echo "::warning::Debian's musl mirror is unavailable. Bazel will use its configured source."
+          exit 0
+        fi
+        printf '%s  %s\n' d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a "$archive" | sha256sum --check
+        printf '\ncommon --distdir="%s"\n' "$distdir" >> user.bazelrc

@@ -280,13 +280,16 @@ impl ShellSnapshotCache {
         if purpose == CapturePurpose::Prewarm {
             return Ok(None);
         }
-        let Some((flag, script, env)) = prepared.shell_snapshot_replay_mut(&params.argv) else {
-            return Ok(None);
-        };
-        let Ok(snapshot) = snapshot else {
-            if let Some(proxy) = proxy {
+        let restore_fallback = |prepared: &mut WrappedSandboxCommand| {
+            if let Some(proxy) = proxy
+                && let Some((_, script, env)) =
+                    prepared.shell_snapshot_replay_mut(&params.argv, /*extra_flag*/ None)
+            {
                 credentials::restore_fallback(script, env, proxy);
             }
+        };
+        let Ok(snapshot) = snapshot else {
+            restore_fallback(prepared);
             telemetry.shell_snapshot_command(wait, availability, "fallback");
             return Ok(None);
         };
@@ -310,14 +313,20 @@ impl ShellSnapshotCache {
                         "cannot prepare shell snapshot transport; using normal startup"
                     );
                     telemetry.shell_snapshot_command(wait, availability, "fallback");
-                    if let Some(proxy) = proxy {
-                        credentials::restore_fallback(script, env, proxy);
-                    }
+                    restore_fallback(prepared);
                     return Ok(None);
                 }
             }
         } else {
             None
+        };
+
+        // Bash can read .bashrc in remote non-interactive shells even in privileged mode.
+        let extra_flag = (shell_type == ShellType::Bash).then_some("--norc");
+        let Some((flag, script, env)) =
+            prepared.shell_snapshot_replay_mut(&params.argv, extra_flag)
+        else {
+            return Ok(None);
         };
 
         let request_overrides = params

@@ -1,0 +1,23 @@
+name: Build fork V8 inputs
+description: Build matching Linux x86_64 V8 archive and Rust bindings from the pinned source.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare-fork-bazel
+    - uses: ./.github/actions/prepare-bazel-ci
+      with:
+        target: x86_64-unknown-linux-gnu
+        cache-scope: fork-v8
+    - name: Build and stage the sandboxed V8 inputs
+      shell: bash
+      run: |
+        python3 .github/scripts/rusty_v8_bazel.py stage-release-pair \
+          --platform linux_amd64 --target x86_64-unknown-linux-gnu \
+          --sandbox --output-dir "$RUNNER_TEMP/fork-v8"
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: fork-v8-linux-x86_64
+        path: ${{ runner.temp }}/fork-v8/
+        compression-level: 0
+        if-no-files-found: error
+        overwrite: true

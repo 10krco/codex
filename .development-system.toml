@@ -1,0 +1,61 @@
+schema_version = 3
+
+[delivery]
+mode = "pull-request"
+trunk_branch = "main"
+merge_method = "squash"
+
+[forge]
+provider = "git_hub"
+repository = "10krco/codex"
+
+[features]
+tiber = true
+agentic_systems = true
+
+[signing]
+commit = true
+tag = true
+
+[worktrees]
+root = ".worktrees"
+
+[scopes.product]
+category = "source"
+include = ["codex-rs/**/src/**/*.rs", "sdk/*/src/**/*.ts", "sdk/*/src/**/*.py"]
+exclude = ["codex-rs/**/src/**/tests.rs", "codex-rs/**/src/**/*_tests.rs"]
+
+[scopes.tests]
+category = "tests"
+include = ["codex-rs/**/tests/**", "codex-rs/**/src/**/tests.rs", "codex-rs/**/src/**/*_tests.rs", "codex-rs/**/*.snap", "sdk/*/tests/**", ".github/scripts/test_*.py"]
+
+[scopes.dev]
+category = "developer_environment"
+include = ["flake.nix", "flake.lock", "justfile", "scripts/**", "codex-rs/**/Cargo.toml", "codex-rs/Cargo.lock", "codex-rs/rust-toolchain.toml", "codex-rs/.cargo/**", "codex-rs/.config/**", ".github/**", ".gitignore", "lefthook.yml"]
+exclude = [".github/scripts/test_*.py"]
+
+[scopes.docs]
+category = "documentation"
+include = ["AGENTS.md", "README.md", "docs/**", "codex-rs/**/README.md", "sdk/**/README.md"]
+
+[scopes.build]
+category = "build_output"
+include = ["codex-rs/target/**", "target/**"]
+
+[commands.format]
+capability = "verification"
+argv = ["nix", "develop", "--no-update-lock-file", "--command", "just", "fmt-check"]
+output_scopes = ["build"]
+network = "allowed"
+
+[commands.clippy]
+capability = "verification"
+argv = ["nix", "develop", "--no-update-lock-file", "--command", "python3", "scripts/fork-rust-check.py", "clippy"]
+output_scopes = ["build"]
+network = "allowed"
+
+[commands.test]
+capability = "tests"
+argv = ["nix", "develop", "--no-update-lock-file", "--command", "python3", "scripts/fork-rust-check.py", "test"]
+output_scopes = ["build"]
+network = "allowed"

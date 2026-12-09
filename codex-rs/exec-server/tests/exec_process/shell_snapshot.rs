@@ -134,6 +134,29 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
     };
     let home = TempDir::new()?;
     let cwd = PathUri::from_host_native_path(home.path())?;
+    let mut shell_path = format!("/bin/{shell}");
+    if deny_fd_path && cfg!(target_os = "linux") {
+        // Bubblewrap creates /dev/fd as a symlink into procfs. Mounting a
+        // deny mask there can prevent the launcher itself from starting.
+        // Close the inherited carrier in the fixture to exercise replay
+        // when opening the descriptor fails inside a working sandbox.
+        let launcher = home.path().join("shell-without-snapshot-reader");
+        codex_utils_cargo_bin::write_executable(
+            &launcher,
+            &format!(
+                r#"#!/bin/bash --norc
+for path in /dev/fd/*; do
+  fd=${{path##*/}}
+  case "$fd" in
+    [0-9][0-9]*) exec {{fd}}<&- ;;
+  esac
+done
+exec "{shell_path}" "$@"
+"#
+            ),
+        )?;
+        shell_path = launcher.to_string_lossy().into_owned();
+    }
     // Keep full-size state in a function, below the 512 KiB state + environment cap.
     // The blocked-path case still exercises the smaller environment fallback.
     let payload_len = if deny_fd_path { 1 } else { 480 * 1024 };
@@ -181,12 +204,12 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
             cwd.clone().into(),
             FileSystemAccessMode::Write,
         ));
-        if deny_fd_path {
+        if deny_fd_path && !cfg!(target_os = "linux") {
             policy.entries.push(FileSystemSandboxEntry::new(
                 PathUri::from_host_native_path("/dev/fd")?.into(),
                 FileSystemAccessMode::Deny,
             ));
-        } else {
+        } else if !deny_fd_path {
             policy.entries.push(FileSystemSandboxEntry::new(
                 PathUri::from_host_native_path(std::fs::canonicalize("/tmp")?)?.into(),
                 FileSystemAccessMode::Write,
@@ -206,12 +229,13 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
         let sandbox = sandbox.clone();
         let command = command.clone();
         let protected_path = protected_file.path();
+        let shell_path = &shell_path;
         async move {
             let started = backend
                 .start(ExecParams {
                     metadata: Default::default(),
                     process_id: format!("parallel-{index}").into(),
-                    argv: vec![format!("/bin/{shell}"), "-lc".to_string(), command],
+                    argv: vec![shell_path.clone(), "-lc".to_string(), command],
                     cwd,
                     env: HashMap::new(),
                     env_policy: Some(ExecEnvPolicy {
@@ -232,7 +256,7 @@ async fn shell_snapshot_concurrent_replays_keep_independent_readers(
                         scope_id: "parallel".to_string(),
                         shell: ShellInfo {
                             name: shell.to_string(),
-                            path: format!("/bin/{shell}"),
+                            path: shell_path.clone(),
                         },
                     }),
                     tty,

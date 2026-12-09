@@ -1,0 +1,48 @@
+name: Set up fork Rust CI
+description: Prepare the pinned Rust toolchain and native Cargo inputs on Ubuntu x86_64.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-ci
+    - name: Reclaim disk space for the workspace build
+      shell: bash
+      run: |
+        sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+        df -h "$CARGO_TARGET_DIR"
+    - name: Install native build and test dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential clang cmake pkg-config libssl-dev libcap-dev libasound2-dev bubblewrap
+    - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+      with:
+        components: clippy
+    - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      with:
+        tool: cargo-nextest@0.9.149
+        fallback: none
+    - uses: ./third_party/voice/cargo-ci/setup
+      with:
+        target: x86_64-unknown-linux-gnu
+    - name: Expose Voice libraries to the test executables
+      shell: bash
+      run: echo "LD_LIBRARY_PATH=$CODEX_TEST_VOICE_RUNTIME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        name: fork-v8-linux-x86_64
+        path: ${{ runner.temp }}/fork-v8
+    - name: Verify and configure the same-run V8 inputs
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP/fork-v8"
+        profile=ptrcomp_sandbox_release_x86_64-unknown-linux-gnu
+        checksums="rusty_v8_$profile.sha256"
+        sha256sum --check "$checksums"
+        read -r archive_hash _ < "$checksums"
+        {
+          echo "RUSTY_V8_ARCHIVE=$PWD/librusty_v8_$profile.a.gz"
+          echo "RUSTY_V8_ARCHIVE_SHA256=$archive_hash"
+          echo "RUSTY_V8_SRC_BINDING_PATH=$PWD/src_binding_$profile.rs"
+        } >> "$GITHUB_ENV"
