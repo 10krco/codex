@@ -2,9 +2,9 @@
   description = "Development Nix flake for OpenAI Codex CLI";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/e21fec321d73511849707a7585e4ea155ee4bf40";
     rust-overlay = {
-      url = "github:oxalica/rust-overlay";
+      url = "github:oxalica/rust-overlay/67f1944c7c99d8dbb57fa3d83043bc0a92cbcc56";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -59,26 +59,57 @@
             inherit system;
             overlays = [ rust-overlay.overlays.default ];
           };
-          rust = pkgs.rust-bin.stable.latest.default.override {
-            extensions = [ "rust-src" "rust-analyzer" ];
+          rust = (pkgs.rust-bin.fromRustupToolchainFile ./codex-rs/rust-toolchain.toml).override {
+            extensions = [ "clippy" "rustfmt" "rust-src" "rust-analyzer" ];
+          };
+          forkFhs = pkgs.buildFHSEnv {
+            name = "codex-fork-fhs";
+            # The native recipe and Rust test fixtures use standard Unix paths.
+            targetPkgs = p: with p; [
+              bash binutils coreutils diffutils file findutils gawk git gnugrep
+              gnused gnutar gzip procps stdenv.cc.cc.lib util-linux which zlib
+            ];
+            runScript = "${pkgs.coreutils}/bin/env";
           };
         in
         {
           default = pkgs.mkShell {
             buildInputs = [
               rust
+              pkgs.actionlint
+              pkgs.bazelisk
+              pkgs.cargo-mutants
+              pkgs.cargo-nextest
+              pkgs.dotslash
+              pkgs.just
+              pkgs.lefthook
+              pkgs.python312
+              pkgs.shellcheck
+              pkgs.uv
               pkgs.pkg-config
               pkgs.openssl
               pkgs.cmake
               pkgs.llvmPackages.clang
               pkgs.llvmPackages.libclang.lib
+            ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+              pkgs.alsa-lib
+              pkgs.bubblewrap
+              pkgs.libcap
+              forkFhs
+            ] ++ pkgs.lib.optionals (pkgs.stdenv.hostPlatform.isLinux || pkgs.stdenv.hostPlatform.isDarwin) [
+              pkgs.gst_all_1.gstreamer
+              pkgs.gst_all_1.gst-plugins-base
             ];
-            PKG_CONFIG_PATH = "${pkgs.openssl.dev}/lib/pkgconfig";
             LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
             # Use clang for BoringSSL compilation (avoids GCC 15 warnings-as-errors)
             shellHook = ''
               export CC=clang
               export CXX=clang++
+              # CI puts the Voice SDK first and uses Nix for other native libraries.
+              if [ -n "$PKG_CONFIG_PATH_x86_64_unknown_linux_gnu" ]; then
+                unset PKG_CONFIG_x86_64_unknown_linux_gnu
+                export PKG_CONFIG_PATH_x86_64_unknown_linux_gnu="$PKG_CONFIG_PATH_x86_64_unknown_linux_gnu''${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+              fi
             '';
           };
         }

@@ -1,0 +1,134 @@
+name: Nightly mutation testing
+
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    name: Select changed workspace packages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      packages: ${{ steps.select.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - name: Select packages against the previous scheduled baseline
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: nix develop --no-update-lock-file --command python3 .github/scripts/fork_mutation_scope.py
+
+  voice:
+    name: Prepare native Voice inputs
+    needs: scope
+    if: needs.scope.outputs.packages != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-fork-bazel
+      - uses: ./third_party/voice/cargo-ci/produce
+        with:
+          target: x86_64-unknown-linux-gnu
+
+  v8:
+    name: Prepare native V8 inputs
+    needs: scope
+    if: needs.scope.outputs.packages != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-fork-v8
+
+  mutants:
+    name: Test mutations in changed packages
+    needs: [scope, voice, v8]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CC: clang
+      CXX: clang++
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_STRIP: symbols
+      NEXTEST_PROFILE: local
+      RUST_MIN_STACK: '8388608'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-fork-rust
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-mutants@27.1.0
+          fallback: none
+      - name: Run cargo-mutants for each changed package
+        working-directory: codex-rs
+        env:
+          PACKAGES: ${{ needs.scope.outputs.packages }}
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(jq -er '.[]' <<< "$PACKAGES")
+          test "${#packages[@]}" -gt 0
+          status=0
+          for package in "${packages[@]}"; do
+            features=()
+            if [[ "$package" == codex-v8-poc ]]; then
+              features=(--features sandbox)
+            fi
+            mkdir -p "target/mutation/$package"
+            env -u TMPDIR cargo mutants \
+              --package "$package" --test-tool nextest --jobs 1 \
+              "${features[@]}" --cargo-arg=--locked --output "target/mutation/$package" || status=1
+          done
+          exit "$status"
+      - name: Preserve mutation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-results
+          path: codex-rs/target/mutation/
+          if-no-files-found: ignore
+
+  required:
+    name: Require successful mutation testing
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    needs: [scope, voice, v8, mutants]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check selection and mutation results
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          PACKAGES: ${{ needs.scope.outputs.packages }}
+          VOICE: ${{ needs.voice.result }}
+          V8: ${{ needs.v8.result }}
+          MUTANTS: ${{ needs.mutants.result }}
+        run: |
+          test "$SCOPE" = success
+          if [[ "$PACKAGES" != '[]' ]]; then
+            test "$VOICE" = success && test "$V8" = success && test "$MUTANTS" = success
+          fi

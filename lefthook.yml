@@ -1,0 +1,11 @@
+assert_lefthook_installed: true
+no_auto_install: true
+
+pre-commit:
+  jobs:
+    - name: development-system-format
+      run: nix develop --no-update-lock-file --command just fmt-check
+    - name: development-system-clippy
+      run: nix develop --no-update-lock-file --command python3 scripts/fork-rust-check.py clippy
+    - name: development-system-test
+      run: nix develop --no-update-lock-file --command python3 scripts/fork-rust-check.py test

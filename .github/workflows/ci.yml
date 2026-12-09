@@ -1,0 +1,95 @@
+name: Verification
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Formatting and workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - run: nix develop --no-update-lock-file --command just fmt-check
+      - run: nix develop --no-update-lock-file --command actionlint -color
+      - run: nix develop --no-update-lock-file --command python3 -m unittest discover -s .github/scripts -p test_fork_mutation_scope.py
+
+  voice:
+    name: Prepare native Voice inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-fork-bazel
+      - uses: ./third_party/voice/cargo-ci/produce
+        with:
+          target: x86_64-unknown-linux-gnu
+
+  v8:
+    name: Prepare native V8 inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-fork-v8
+
+  rust:
+    name: Rust build, Clippy, and tests
+    needs: [voice, v8]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CC: clang
+      CXX: clang++
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_STRIP: symbols
+      INSTA_UPDATE: 'no'
+      RUST_MIN_STACK: '8388608'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-fork-rust
+      - run: just clippy --workspace --locked
+      - name: Build the Codex binary
+        working-directory: codex-rs
+        run: cargo build --locked -p codex-cli --bin codex
+      - run: env -u TMPDIR just test --workspace --locked --features codex-v8-poc/sandbox
+      - name: Run workspace doctests
+        working-directory: codex-rs
+        run: cargo test --doc --workspace --locked --features codex-v8-poc/sandbox
+
+  required:
+    name: ${{ github.event_name == 'pull_request' && 'Verification (PR)' || 'Verification (main)' }}
+    if: ${{ always() }}
+    needs: [lint, voice, v8, rust]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful verification jobs
+        env:
+          LINT: ${{ needs.lint.result }}
+          VOICE: ${{ needs.voice.result }}
+          V8: ${{ needs.v8.result }}
+          RUST: ${{ needs.rust.result }}
+        run: test "$LINT" = success && test "$VOICE" = success && test "$V8" = success && test "$RUST" = success
