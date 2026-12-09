@@ -95,7 +95,7 @@ jobs:
       - prepare-python-runtime
       - build-python-sdk
       - resolve-python-release
-    runs-on: build1-public-linux-x64
+    runs-on: ubuntu-latest
     environment: pypi
     permissions:
       contents: read
@@ -137,7 +137,7 @@ jobs:
       - build-python-sdk
       - publish-python-runtime
       - resolve-python-release
-    runs-on: build1-public-linux-x64
+    runs-on: ubuntu-latest
     environment: pypi
     permissions:
       contents: read
